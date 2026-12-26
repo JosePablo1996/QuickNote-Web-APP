@@ -1,5 +1,5 @@
 // src/pages/ChangelogPage.tsx
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../hooks/useTheme';
 
@@ -28,7 +28,7 @@ interface VersionData {
 const ChangelogPage: React.FC = () => {
   const navigate = useNavigate();
   const { isDarkMode } = useTheme();
-  const [expandedVersions, setExpandedVersions] = useState<Set<string>>(new Set(['2.6.0']));
+  const [expandedVersions, setExpandedVersions] = useState<Set<string>>(new Set(['2.7.0']));
   const contentRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   // Función para toggle de versión SOLO con clic
@@ -47,14 +47,89 @@ const ChangelogPage: React.FC = () => {
     });
   };
 
-  // Versiones de la aplicación web (desde 1.0.0 hasta 2.6.0)
+  // Versiones de la aplicación web (desde 1.0.0 hasta 2.7.0)
   const versions: VersionData[] = [
+    {
+      version: '2.7.0',
+      date: '26 Dic 2026',
+      title: '🚀 Estabilización de Auth, Cierre de Sesión Limpio y Estandarización UI',
+      gradientColors: ['#6366F1', '#EC4899'],
+      isLatest: true,
+      changes: [
+        {
+          title: '🔐 Autenticación y Cierre de Sesión sin Bucles',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          ),
+          color: '#6366F1',
+          items: [
+            {
+              description: '🛡️ Blindaje de AuthProvider',
+              subItems: [
+                'Inicialización única con hasInitializedRef para evitar tormentas de peticiones a Supabase',
+                'Caché de roles y URLs de buckets (avatars/banners) para reducir re-renders',
+                'Guardia isLoggingOutRef para bloquear onAuthStateChange durante el logout',
+                'SignOut con scope local y redirección única a /login con window.location.replace',
+              ],
+            },
+            {
+              description: '🔑 Condicional de Passkey por entorno',
+              subItems: [
+                'Badge y bloque de acceso biométrico (Passkey) visibles solo en local/desarrollo',
+                'Ocultación en producción manteniendo 2FA, OTP y aviso de estado',
+              ],
+            },
+          ],
+        },
+        {
+          title: '⚙️ Service Worker y Navegación',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          ),
+          color: '#10B981',
+          items: [
+            {
+              description: '🧹 Control de Service Worker en main.tsx',
+              subItems: [
+                'Omisión y desregistro automático de Service Workers en localhost/desarrollo',
+                'Prevención de doble refresh al cerrar sesión o cambiar de ruta',
+                'Protección con bandera única en controllerchange',
+              ],
+            },
+          ],
+        },
+        {
+          title: '🎨 UI/UX, Badges y Estandarización v2.7.0',
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+            </svg>
+          ),
+          color: '#EC4899',
+          items: [
+            {
+              description: '🏅 Insignias en menús y configuración',
+              subItems: [
+                'Badges de verificado y admin en el avatar y cabecera de LeftMenu',
+                'Sección de información del desarrollador estilizada en SettingsPage',
+                'Reorganización de RightMenu y RegisterPage con vista previa en vivo',
+                'Sustitución de clases dinámicas de Tailwind por mapas estáticos en DeveloperPage, BackupPage y HelpPage',
+                'Versión v2.7.0 unificada en las páginas de ajustes, desarrollador, respaldos, ayuda y changelog',
+              ],
+            },
+          ],
+        },
+      ],
+    },
     {
       version: '2.6.0',
       date: '16 May 2026',
       title: '💾 Sistema Completo de Copias de Seguridad (Fases 1-5)',
       gradientColors: ['#10B981', '#059669'],
-      isLatest: true,
       changes: [
         {
           title: '💾 Backups Locales Completos',
@@ -146,7 +221,7 @@ const ChangelogPage: React.FC = () => {
         {
           title: '🖥️ Nuevos Componentes de Backup',
           icon: (
-            <svg className="w-5 h-5"fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           ),
@@ -375,7 +450,7 @@ const ChangelogPage: React.FC = () => {
           title: '🗄️ Base de Datos - Nuevas Tablas y Columnas',
           icon: (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4 8-4s8 1.79 8 4" />
             </svg>
           ),
           color: '#6366F1',
@@ -483,7 +558,7 @@ const ChangelogPage: React.FC = () => {
           title: '📦 Dependencias Actualizadas v2.5.0',
           icon: (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4 8-4s8 1.79 8 4" />
             </svg>
           ),
           color: '#14B8A6',
@@ -959,7 +1034,7 @@ const ChangelogPage: React.FC = () => {
                 Historial de Cambios
               </h1>
               <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-0.5">
-                Evolución y mejoras de QuickNote Web
+                Evolución y mejoras de QuickNote Web · v2.7.0
               </p>
             </div>
           </div>
@@ -968,7 +1043,7 @@ const ChangelogPage: React.FC = () => {
 
       {/* Lista de versiones - Responsive con mejor legibilidad móvil */}
       <div className="max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-6 space-y-3 sm:space-y-5">
-        {versions.map((version, index) => {
+        {versions.map((version) => {
           const isExpanded = expandedVersions.has(version.version);
           const isLatest = version.isLatest;
           const gradientStart = version.gradientColors[0];
@@ -981,15 +1056,15 @@ const ChangelogPage: React.FC = () => {
                 relative overflow-hidden transition-all duration-500 ease-out
                 ${isExpanded ? 'scale-100' : 'hover:scale-[1.01] hover:shadow-2xl'}
                 rounded-xl sm:rounded-2xl
-                ${isDarkMode 
-                  ? 'bg-gradient-to-br from-gray-800/80 via-gray-800/60 to-gray-900/80' 
+                ${isDarkMode
+                  ? 'bg-gradient-to-br from-gray-800/80 via-gray-800/60 to-gray-900/80'
                   : 'bg-gradient-to-br from-white/90 via-white/80 to-gray-50/90'
                 }
                 backdrop-blur-lg border
-                ${isLatest 
-                  ? `border-2 border-purple-500/50 shadow-2xl shadow-purple-500/20` 
-                  : isDarkMode 
-                    ? 'border-gray-700/30 shadow-lg' 
+                ${isLatest
+                  ? 'border-2 border-purple-500/50 shadow-2xl shadow-purple-500/20'
+                  : isDarkMode
+                    ? 'border-gray-700/30 shadow-lg'
                     : 'border-gray-200/50 shadow-lg'
                 }
               `}
@@ -1006,7 +1081,7 @@ const ChangelogPage: React.FC = () => {
                 </>
               )}
 
-              {/* Header de la versión - Mejorado para móvil */}
+              {/* Header de la versión */}
               <div
                 className="relative p-3 sm:p-6 cursor-pointer select-none"
                 onClick={() => toggleVersion(version.version)}
@@ -1040,7 +1115,7 @@ const ChangelogPage: React.FC = () => {
                       )}
                     </div>
 
-                    {/* Fecha - Más compacta en móvil */}
+                    {/* Fecha */}
                     <div className="flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1 sm:py-2 bg-gray-200/50 dark:bg-gray-700/50 backdrop-blur-sm rounded-full border border-gray-300/30 dark:border-gray-600/30">
                       <svg className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -1050,7 +1125,7 @@ const ChangelogPage: React.FC = () => {
                       </span>
                     </div>
 
-                    {/* Badge "Latest" - Más pequeño en móvil */}
+                    {/* Badge "Latest" */}
                     {isLatest && (
                       <div className="px-1.5 sm:px-3 py-0.5 sm:py-1.5 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full text-white text-[9px] sm:text-xs font-bold shadow-lg animate-pulse whitespace-nowrap">
                         ✨ Última versión
@@ -1058,19 +1133,19 @@ const ChangelogPage: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Botón expandir/colapsar - Más pequeño en móvil */}
+                  {/* Botón expandir/colapsar */}
                   <button
                     onClick={(e) => toggleVersion(version.version, e)}
                     className={`
                       p-1.5 sm:p-3 rounded-full transition-all duration-500 cursor-pointer
                       hover:scale-110 active:scale-95 self-start sm:self-auto
-                      ${isExpanded 
-                        ? `bg-gradient-to-r from-${gradientStart}/20 to-${gradientEnd}/20 shadow-lg` 
+                      ${isExpanded
+                        ? 'bg-purple-500/15 shadow-lg'
                         : 'bg-gray-200/50 dark:bg-gray-700/50 hover:bg-gray-300/50 dark:hover:bg-gray-600/50'
                       }
                     `}
-                    aria-label={isExpanded ? "Colapsar versión" : "Expandir versión"}
-                    title={isExpanded ? "Colapsar" : "Expandir"}
+                    aria-label={isExpanded ? 'Colapsar versión' : 'Expandir versión'}
+                    title={isExpanded ? 'Colapsar' : 'Expandir'}
                   >
                     <svg
                       className={`w-3.5 h-3.5 sm:w-5 sm:h-5 transition-all duration-500 ${isExpanded ? 'rotate-180' : 'rotate-0'}`}
@@ -1084,7 +1159,7 @@ const ChangelogPage: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Título de la versión - Visible solo cuando expandido */}
+                {/* Título de la versión */}
                 <div
                   className={`
                     overflow-hidden transition-all duration-500 ease-in-out
@@ -1106,7 +1181,7 @@ const ChangelogPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Contenido expandible - Scroll mejorado para móvil */}
+              {/* Contenido expandible */}
               <div
                 ref={(el) => {
                   if (el) contentRefs.current.set(version.version, el);
@@ -1128,8 +1203,8 @@ const ChangelogPage: React.FC = () => {
                           animation: `slideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) ${catIndex * 0.08}s both`,
                         }}
                       >
-                        {/* Título de categoría sticky - Mejorado para móvil */}
-                        <div 
+                        {/* Título de categoría sticky */}
+                        <div
                           className="flex items-center gap-1.5 sm:gap-3 group sticky top-0 py-1 sm:py-2 z-10 rounded-lg"
                           style={{
                             backgroundColor: isDarkMode ? 'rgba(17, 24, 39, 0.98)' : 'rgba(249, 250, 251, 0.98)',
@@ -1137,10 +1212,7 @@ const ChangelogPage: React.FC = () => {
                           }}
                         >
                           <div
-                            className={`
-                              p-1 sm:p-2.5 rounded-lg sm:rounded-xl transition-all duration-300
-                              group-hover:scale-110 group-hover:shadow-lg
-                            `}
+                            className="p-1 sm:p-2.5 rounded-lg sm:rounded-xl transition-all duration-300 group-hover:scale-110 group-hover:shadow-lg"
                             style={{
                               backgroundColor: `${category.color}20`,
                               boxShadow: `0 2px 8px ${category.color}30`,
@@ -1156,7 +1228,7 @@ const ChangelogPage: React.FC = () => {
                           <div className="flex-1 h-px bg-gradient-to-r from-gray-300 to-transparent dark:from-gray-700" />
                         </div>
 
-                        {/* Items de la categoría - Espaciado mejorado para móvil */}
+                        {/* Items de la categoría */}
                         <div className="space-y-1.5 sm:space-y-3 pl-2 sm:pl-6">
                           {category.items.map((item, itemIndex) => (
                             <div
@@ -1168,7 +1240,6 @@ const ChangelogPage: React.FC = () => {
                                 backdropFilter: 'blur(4px)',
                               }}
                             >
-                              {/* Descripción principal - Texto más legible */}
                               <div className="flex items-start gap-1.5 sm:gap-3">
                                 <div
                                   className="p-0.5 sm:p-1 rounded-lg mt-0.5 transition-all duration-300 group-hover/item:scale-110 flex-shrink-0"
@@ -1189,7 +1260,6 @@ const ChangelogPage: React.FC = () => {
                                 </span>
                               </div>
 
-                              {/* Sub-items - Mejor legibilidad en móvil */}
                               {item.subItems && item.subItems.length > 0 && (
                                 <div className="mt-1.5 sm:mt-3 ml-4 sm:ml-10 space-y-1 sm:space-y-2">
                                   {item.subItems.map((subItem, subIndex) => (
@@ -1214,7 +1284,6 @@ const ChangelogPage: React.FC = () => {
                       </div>
                     ))}
 
-                    {/* Badge de versión inicial */}
                     {version.isInitial && (
                       <div
                         className="mt-3 sm:mt-6 p-4 sm:p-6 rounded-xl text-center transform transition-all duration-500 hover:scale-[1.02] animate-pulse"
@@ -1237,7 +1306,7 @@ const ChangelogPage: React.FC = () => {
         })}
       </div>
 
-      {/* Estilos globales - Mejorados para móvil */}
+      {/* Estilos globales */}
       <style>{`
         @keyframes slideIn {
           from {
@@ -1249,7 +1318,7 @@ const ChangelogPage: React.FC = () => {
             transform: translateX(0);
           }
         }
-        
+
         @media (min-width: 640px) {
           @keyframes slideIn {
             from {
@@ -1263,12 +1332,11 @@ const ChangelogPage: React.FC = () => {
           }
         }
 
-        /* Custom scrollbar premium - Mejorado para móvil */
         .custom-scrollbar::-webkit-scrollbar {
           width: 3px;
           height: 3px;
         }
-        
+
         @media (min-width: 640px) {
           .custom-scrollbar::-webkit-scrollbar {
             width: 6px;
@@ -1299,17 +1367,14 @@ const ChangelogPage: React.FC = () => {
           background: linear-gradient(135deg, #8B5CF6, #EC4899);
         }
 
-        /* Firefox scrollbar */
         .custom-scrollbar {
           scrollbar-width: thin;
         }
 
-        /* Smooth transitions */
         * {
           -webkit-tap-highlight-color: transparent;
         }
 
-        /* Mejora de contraste y legibilidad en móvil */
         @media (max-width: 640px) {
           .custom-scrollbar {
             font-size: 10px;

@@ -36,78 +36,79 @@ interface ExtendedNavigator extends Navigator {
   standalone?: boolean;
 }
 
+const isLocalhostHost = (hostname: string): boolean =>
+  hostname === 'localhost' ||
+  hostname === '127.0.0.1' ||
+  hostname.startsWith('192.168.') ||
+  hostname.startsWith('10.') ||
+  hostname.endsWith('.local');
+
 /**
- * Verificar si el Service Worker debe registrarse
- * ✅ CORREGIDO: Respeta la flag de limpieza y solo registra en desarrollo
+ * Verificar si el Service Worker debe registrarse.
+ * Por defecto NO se registra en localhost/desarrollo para evitar doble refresh o caché stale.
  */
 const shouldRegisterServiceWorker = (): boolean => {
-  // Detectar si estamos en producción
-  const isProduction = window.location.hostname !== 'localhost' && 
-                       window.location.hostname !== '127.0.0.1' &&
-                       !window.location.hostname.includes('192.168');
-  
-  // Verificar si el SW fue deshabilitado por el script de limpieza
-  const isSWDisabled = sessionStorage.getItem('sw_disabled') === 'true' ||
-                       localStorage.getItem('sw_disabled_production') === 'true';
-  
-  // Verificar si es desarrollo
-  const isDevelopment = !isProduction;
-  
-  // Verificar si se forzó manualmente
+  if (typeof window === 'undefined') return false;
+
+  const isLocal = isLocalhostHost(window.location.hostname);
+  const isSWDisabled =
+    sessionStorage.getItem('sw_disabled') === 'true' ||
+    localStorage.getItem('sw_disabled_production') === 'true';
   const isForced = localStorage.getItem('register_sw') === 'true';
-  
-  // ✅ LÓGICA CORREGIDA:
-  // - En producción: NUNCA registrar SW (a menos que se fuerce manualmente)
-  // - En desarrollo: Registrar SW (para pruebas)
-  // - Si el SW fue deshabilitado por limpieza: NO registrar
-  
+
   if (isSWDisabled) {
-    console.log('🔧 Service Worker deshabilitado por script de limpieza');
+    console.log('🔧 Service Worker deshabilitado por flag de limpieza');
     return false;
   }
-  
-  if (isProduction && !isForced) {
-    console.log('🔧 Service Worker deshabilitado en producción');
+
+  if (isLocal && !isForced) {
+    console.log('🔧 Service Worker omitido en desarrollo/localhost');
     return false;
   }
-  
-  if (isDevelopment) {
-    console.log('🔧 Service Worker habilitado en desarrollo');
-    return true;
+
+  return import.meta.env.PROD || isForced;
+};
+
+/**
+ * Desregistra cualquier Service Worker previo en desarrollo para limpiar estados viejos
+ */
+const unregisterDevServiceWorkers = async (): Promise<void> => {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map((reg) => reg.unregister()));
+    if (registrations.length > 0) {
+      console.log(`🧹 Desregistrados ${registrations.length} Service Worker(s) en desarrollo`);
+    }
+  } catch (error) {
+    console.warn('⚠️ No se pudieron desregistrar Service Workers en desarrollo:', error);
   }
-  
-  if (isForced) {
-    console.log('🔧 Service Worker forzado manualmente');
-    return true;
-  }
-  
-  return false;
 };
 
 /**
  * Registrar Service Worker para PWA y modo offline
- * ✅ CORREGIDO: Solo se registra cuando debe
  */
 const registerServiceWorker = async (): Promise<void> => {
-  // Verificar si el navegador soporta Service Workers
   if (!('serviceWorker' in navigator)) {
     console.log('⚠️ Service Worker no soportado en este navegador');
     return;
   }
 
-  // Verificar si debe registrarse
   if (!shouldRegisterServiceWorker()) {
+    if (typeof window !== 'undefined' && isLocalhostHost(window.location.hostname)) {
+      await unregisterDevServiceWorkers();
+    }
     return;
   }
 
   try {
-    const registration = await navigator.serviceWorker.register('/sw.js', {
+    const registration = (await navigator.serviceWorker.register('/sw.js', {
       scope: '/',
-    }) as ServiceWorkerWithSync;
+    })) as ServiceWorkerWithSync;
 
     console.log('✅ Service Worker registrado exitosamente:', registration.scope);
 
-    // Verificar actualizaciones
     registration.addEventListener('updatefound', () => {
       const newWorker = registration.installing;
       console.log('🔄 Nueva versión del Service Worker encontrada');
@@ -116,8 +117,7 @@ const registerServiceWorker = async (): Promise<void> => {
         newWorker.addEventListener('statechange', () => {
           if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
             console.log('📦 Nueva versión disponible. Recarga la página para actualizar.');
-            
-            // Mostrar notificación al usuario (opcional)
+
             if ('Notification' in window && Notification.permission === 'granted') {
               new Notification('QuickNote Actualizado', {
                 body: 'Hay una nueva versión disponible. Recarga la página para obtener las últimas mejoras.',
@@ -129,9 +129,7 @@ const registerServiceWorker = async (): Promise<void> => {
       }
     });
 
-    // Verificar si hay una nueva versión al cargar la página
     await registration.update();
-    
   } catch (error) {
     console.error('❌ Error registrando Service Worker:', error);
   }
@@ -139,51 +137,34 @@ const registerServiceWorker = async (): Promise<void> => {
 
 /**
  * Configurar sincronización periódica en segundo plano
- * ✅ CORREGIDO: Solo se ejecuta si hay SW registrado
  */
 const setupBackgroundSync = async (): Promise<void> => {
-  if (!('serviceWorker' in navigator)) {
-    console.log('⚠️ Service Worker no soportado');
-    return;
-  }
-
-  // Solo ejecutar si el SW está registrado
-  if (!shouldRegisterServiceWorker()) {
+  if (!('serviceWorker' in navigator) || !shouldRegisterServiceWorker()) {
     return;
   }
 
   try {
-    const registration = await navigator.serviceWorker.ready as ServiceWorkerWithSync;
-    
-    // Verificar soporte de Periodic Background Sync
+    const registration = (await navigator.serviceWorker.ready) as ServiceWorkerWithSync;
+
     if ('periodicSync' in registration && registration.periodicSync) {
-      // Verificar permisos para periodic sync
       if ('permissions' in navigator) {
         const status = await navigator.permissions.query({
-          name: 'periodic-background-sync' as PermissionName
+          name: 'periodic-background-sync' as PermissionName,
         });
-        
+
         if (status.state === 'granted') {
           await registration.periodicSync.register('sync-notes', {
-            minInterval: 24 * 60 * 60 * 1000, // 24 horas
+            minInterval: 24 * 60 * 60 * 1000,
           });
           console.log('✅ Periodic background sync registrado');
-        } else {
-          console.log('⚠️ Permiso no concedido para periodic background sync');
         }
       }
-    } else {
-      console.log('⚠️ Periodic background sync no soportado');
     }
-    
-    // Verificar soporte de One-time Background Sync
+
     if ('sync' in registration && registration.sync) {
       await registration.sync.register('sync-notes-queue');
       console.log('✅ One-time background sync registrado');
-    } else {
-      console.log('⚠️ One-time background sync no soportado');
     }
-    
   } catch (error) {
     console.warn('⚠️ Error configurando background sync:', error);
   }
@@ -194,12 +175,10 @@ const setupBackgroundSync = async (): Promise<void> => {
  */
 const requestNotificationPermission = async (): Promise<void> => {
   if (!('Notification' in window)) {
-    console.log('⚠️ Notificaciones no soportadas');
     return;
   }
 
   if (Notification.permission === 'default') {
-    // Esperar a que el usuario interactúe con la app
     const handleUserInteraction = async () => {
       try {
         const permission = await Notification.requestPermission();
@@ -213,44 +192,44 @@ const requestNotificationPermission = async (): Promise<void> => {
         document.removeEventListener('keydown', handleUserInteraction);
       }
     };
-    
-    document.addEventListener('click', handleUserInteraction);
-    document.addEventListener('keydown', handleUserInteraction);
+
+    document.addEventListener('click', handleUserInteraction, { once: true });
+    document.addEventListener('keydown', handleUserInteraction, { once: true });
   }
 };
 
 /**
- * Limpiar datos corruptos de localStorage
+ * Limpiar datos corruptos o huérfanos de storage
  */
 const cleanupCorruptedData = (): void => {
   try {
-    // Verificar token y usuario
-    const token = localStorage.getItem('auth_token');
+    const token =
+      localStorage.getItem('auth_token') ||
+      localStorage.getItem('token') ||
+      localStorage.getItem('access_token');
     const user = localStorage.getItem('user');
-    
-    // Si hay token pero no hay usuario, limpiar
+
     if (token && !user) {
       console.log('🧹 Limpiando token huérfano');
       localStorage.removeItem('auth_token');
+      localStorage.removeItem('token');
+      localStorage.removeItem('access_token');
     }
-    
-    // Si hay usuario pero no hay token, limpiar
+
     if (user && !token) {
       console.log('🧹 Limpiando usuario huérfano');
       localStorage.removeItem('user');
     }
-    
-    // Verificar datos de sesión corruptos
+
     const sessionKeys = [
       'temp_2fa_token',
       'login_in_progress',
       'temp_user_email',
       'temp_user_name',
       'temp_user_avatar',
-      '2fa_user_data'
+      '2fa_user_data',
     ];
-    
-    // Limpiar datos de sesión antiguos (más de 1 hora)
+
     for (const key of sessionKeys) {
       const value = sessionStorage.getItem(key);
       if (value) {
@@ -258,13 +237,13 @@ const cleanupCorruptedData = (): void => {
           const parsed = JSON.parse(value);
           if (parsed && parsed.timestamp) {
             const age = Date.now() - parsed.timestamp;
-            if (age > 3600000) { // 1 hora
+            if (age > 3600000) {
               sessionStorage.removeItem(key);
               console.log(`🧹 Limpiado dato de sesión expirado: ${key}`);
             }
           }
         } catch {
-          // Si no se puede parsear, mantener
+          // Mantener si no es JSON
         }
       }
     }
@@ -272,9 +251,6 @@ const cleanupCorruptedData = (): void => {
     console.warn('Error limpiando datos corruptos:', error);
   }
 };
-
-// ✅ SIN React.StrictMode para evitar dobles renders en desarrollo
-// que causan bucles de peticiones al cargar notas
 
 // Limpiar datos corruptos antes de renderizar
 cleanupCorruptedData();
@@ -302,47 +278,38 @@ root.render(
 );
 
 // ============================================
-// ✅ INICIALIZAR SERVICE WORKER Y FUNCIONALIDADES OFFLINE
+// INICIALIZAR SERVICE WORKER Y FUNCIONALIDADES OFFLINE
 // ============================================
 
-// Esperar a que la página cargue completamente
 if (typeof window !== 'undefined') {
-  window.addEventListener('load', () => {
+  window.addEventListener('load', async () => {
     console.log('🚀 QuickNote - Inicializando funcionalidades offline');
-    
-    // Registrar Service Worker (solo si debe)
-    registerServiceWorker();
-    
-    // Configurar background sync (solo si hay SW registrado)
+
+    await registerServiceWorker();
+
     if (shouldRegisterServiceWorker()) {
-      setupBackgroundSync();
+      await setupBackgroundSync();
     }
-    
-    // Solicitar permisos de notificación (opcional)
+
     requestNotificationPermission();
   });
 }
 
 // ============================================
-// ✅ MANEJO DE ACTUALIZACIONES DEL SERVICE WORKER
+// MANEJO DE ACTUALIZACIONES DEL SERVICE WORKER
 // ============================================
 
-// Definir tipo para mensajes del Service Worker
 interface ServiceWorkerMessage {
   type: string;
   urls?: string[];
   timestamp?: number;
 }
 
-// Escuchar mensajes del Service Worker (solo si hay SW)
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && shouldRegisterServiceWorker()) {
   navigator.serviceWorker.addEventListener('message', (event: MessageEvent<ServiceWorkerMessage>) => {
     console.log('📨 Mensaje del Service Worker:', event.data);
-    
+
     if (event.data.type === 'CACHE_UPDATED') {
-      console.log('🔄 Cache actualizado:', event.data.urls);
-      
-      // Mostrar notificación silenciosa al usuario
       const toast = document.createElement('div');
       toast.textContent = '📦 QuickNote se ha actualizado en segundo plano';
       toast.style.cssText = `
@@ -359,40 +326,33 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && shouldRe
         animation: slideIn 0.3s ease;
       `;
       document.body.appendChild(toast);
-      
+
       setTimeout(() => {
         toast.style.opacity = '0';
         setTimeout(() => toast.remove(), 300);
       }, 3000);
     }
-    
-    if (event.data.type === 'OFFLINE_MODE') {
-      console.log('📡 Aplicación en modo offline');
-    }
-    
-    if (event.data.type === 'SYNC_STARTED') {
-      console.log('🔄 Sincronización iniciada en segundo plano');
-    }
   });
-  
-  // Manejar cuando el Service Worker toma control
+
+  let hasReloadedForSW = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hasReloadedForSW) return;
+    hasReloadedForSW = true;
     console.log('🔄 Service Worker actualizado, recargando página...');
     window.location.reload();
   });
 }
 
 // ============================================
-// ✅ MANEJO DE CONEXIÓN/DESCONEXIÓN
+// MANEJO DE CONEXIÓN/DESCONEXIÓN
 // ============================================
 
-// Mostrar notificación cuando se pierde la conexión
 if (typeof window !== 'undefined') {
   let offlineToast: HTMLDivElement | null = null;
-  
+
   const showOfflineNotification = (): void => {
     if (offlineToast) return;
-    
+
     offlineToast = document.createElement('div');
     offlineToast.textContent = '📡 Sin conexión a internet - Modo offline activado';
     offlineToast.style.cssText = `
@@ -410,7 +370,7 @@ if (typeof window !== 'undefined') {
       animation: slideDown 0.3s ease;
     `;
     document.body.appendChild(offlineToast);
-    
+
     setTimeout(() => {
       if (offlineToast) {
         offlineToast.style.opacity = '0';
@@ -423,14 +383,14 @@ if (typeof window !== 'undefined') {
       }
     }, 4000);
   };
-  
+
   const hideOfflineNotification = (): void => {
     if (offlineToast) {
       offlineToast.remove();
       offlineToast = null;
     }
   };
-  
+
   const showOnlineNotification = (): void => {
     const onlineToast = document.createElement('div');
     onlineToast.textContent = '✅ Conexión recuperada - Sincronizando datos...';
@@ -449,13 +409,13 @@ if (typeof window !== 'undefined') {
       animation: slideDown 0.3s ease;
     `;
     document.body.appendChild(onlineToast);
-    
+
     setTimeout(() => {
       onlineToast.style.opacity = '0';
       setTimeout(() => onlineToast.remove(), 300);
     }, 3000);
   };
-  
+
   window.addEventListener('offline', showOfflineNotification);
   window.addEventListener('online', () => {
     hideOfflineNotification();
@@ -464,7 +424,7 @@ if (typeof window !== 'undefined') {
 }
 
 // ============================================
-// ✅ AGREGAR ESTILOS DE ANIMACIÓN
+// AGREGAR ESTILOS DE ANIMACIÓN
 // ============================================
 
 if (typeof document !== 'undefined') {
@@ -480,7 +440,7 @@ if (typeof document !== 'undefined') {
         transform: translateX(-50%) translateY(0);
       }
     }
-    
+
     @keyframes slideIn {
       from {
         opacity: 0;
@@ -496,13 +456,14 @@ if (typeof document !== 'undefined') {
 }
 
 // ============================================
-// ✅ DETECTAR SI LA APP SE EJECUTA COMO PWA INSTALADA
+// DETECTAR SI LA APP SE EJECUTA COMO PWA INSTALADA
 // ============================================
 
 if (typeof window !== 'undefined') {
-  const isStandalone = (window.navigator as ExtendedNavigator).standalone || 
-                       window.matchMedia('(display-mode: standalone)').matches;
-  
+  const isStandalone =
+    (window.navigator as ExtendedNavigator).standalone ||
+    window.matchMedia('(display-mode: standalone)').matches;
+
   if (isStandalone) {
     console.log('📱 QuickNote ejecutándose como PWA instalada');
     document.body.classList.add('pwa-mode');

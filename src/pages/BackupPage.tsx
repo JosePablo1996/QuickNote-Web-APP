@@ -1,5 +1,5 @@
 // src/pages/BackupPage.tsx
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../hooks/useTheme";
 import { useNotes } from "../hooks/useNotes";
@@ -7,13 +7,11 @@ import { useAuth } from "../hooks/useAuth";
 import { useToast } from "../hooks/useToast";
 import { backupService, BackupMetadata } from "../services/backup";
 import { api, CloudBackupMetadata } from "../services/api";
-import LoadingSpinner from "../contexts/components/ui/LoadingSpinner";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   Cloud,
   HardDrive,
-  ShieldAlert,
   Info,
   Database,
   BarChart3,
@@ -27,10 +25,12 @@ import BackupSchedulerSettings from "../contexts/components/backup/BackupSchedul
 import BackupDangerZone from "../contexts/components/backup/BackupDangerZone";
 
 // ============================================
-// TIPOS
+// CONSTANTES Y TIPOS
 // ============================================
 
-type TabType = 'overview' | 'local' | 'cloud';
+const APP_VERSION = "v2.7.0";
+
+type TabType = "overview" | "local" | "cloud";
 
 interface BackupHistoryEntry {
   date: string;
@@ -51,19 +51,22 @@ const TabButton: React.FC<{
   count?: number;
 }> = ({ active, onClick, icon, label, count }) => (
   <button
+    type="button"
     onClick={onClick}
     className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium transition-all ${
       active
-        ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg'
-        : 'bg-white/60 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 hover:bg-white/80 dark:hover:bg-gray-700/60 hover:text-gray-900 dark:hover:text-gray-200'
+        ? "bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg"
+        : "bg-white/60 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 hover:bg-white/80 dark:hover:bg-gray-700/60 hover:text-gray-900 dark:hover:text-gray-200"
     }`}
   >
     {icon}
     <span className="hidden sm:inline">{label}</span>
     {count !== undefined && count > 0 && (
-      <span className={`ml-1 px-1.5 py-0.5 text-xs rounded-full ${
-        active ? 'bg-white/20 text-white' : 'bg-gray-500/20 text-gray-500'
-      }`}>
+      <span
+        className={`ml-1 px-1.5 py-0.5 text-xs rounded-full ${
+          active ? "bg-white/20 text-white" : "bg-gray-500/20 text-gray-500"
+        }`}
+      >
         {count}
       </span>
     )}
@@ -79,14 +82,14 @@ const BackupPage: React.FC = () => {
   const { isDarkMode } = useTheme();
   const { notes } = useNotes();
   const { user } = useAuth();
-  const { success, error: showError, info, warning } = useToast();
+  const { success, error: showError } = useToast();
 
   // Estado de pestaña activa
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
-  
+  const [activeTab, setActiveTab] = useState<TabType>("overview");
+
   // Estados de backups para el resumen
   const [backups, setBackups] = useState<BackupMetadata[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [, setIsLoading] = useState(true);
   const [backupStats, setBackupStats] = useState({
     totalNotes: 0,
     lastBackup: null as BackupMetadata | null,
@@ -94,10 +97,10 @@ const BackupPage: React.FC = () => {
     needsBackup: false,
   });
   const [totalBackupSize, setTotalBackupSize] = useState(0);
-  
-  // ✅ NUEVO: Estado para backups en la nube (contador)
+
+  // Estado para backups en la nube (contador)
   const [cloudBackups, setCloudBackups] = useState<CloudBackupMetadata[]>([]);
-  const [isLoadingCloud, setIsLoadingCloud] = useState(false);
+  const [, setIsLoadingCloud] = useState(false);
 
   // Historial de backups (localStorage)
   const [backupHistory, setBackupHistory] = useState<BackupHistoryEntry[]>(() => {
@@ -113,40 +116,39 @@ const BackupPage: React.FC = () => {
   // FUNCIONES DE CARGA
   // ============================================
 
-  const loadBackups = async () => {
+  const loadBackups = useCallback(async () => {
     try {
       setIsLoading(true);
       const data = await backupService.getBackups();
       setBackups(data);
-      
+
       const total = data.reduce((acc, b) => acc + b.file_size, 0);
       setTotalBackupSize(total);
-    } catch (error) {
+    } catch {
       showError("Error al cargar los backups");
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [showError]);
 
-  // ✅ NUEVO: Cargar backups de la nube para el contador
-  const loadCloudBackups = async () => {
+  const loadCloudBackups = useCallback(async () => {
     try {
       setIsLoadingCloud(true);
       const cloudData = await api.getCloudBackups();
       setCloudBackups(cloudData);
-    } catch (error) {
-      console.error("Error cargando backups de la nube:", error);
+    } catch (err) {
+      console.error("Error cargando backups de la nube:", err);
     } finally {
       setIsLoadingCloud(false);
     }
-  };
+  }, []);
 
   const loadStats = useCallback(async () => {
     try {
       const stats = await backupService.getBackupStats(notes);
       setBackupStats(stats);
-    } catch (error) {
-      console.error("Error cargando estadísticas:", error);
+    } catch (err) {
+      console.error("Error cargando estadísticas:", err);
     }
   }, [notes]);
 
@@ -156,8 +158,8 @@ const BackupPage: React.FC = () => {
 
   useEffect(() => {
     loadBackups();
-    loadCloudBackups(); // ✅ Cargar backups de la nube
-  }, []);
+    loadCloudBackups();
+  }, [loadBackups, loadCloudBackups]);
 
   useEffect(() => {
     if (notes.length > 0 || backups.length > 0) {
@@ -183,10 +185,7 @@ const BackupPage: React.FC = () => {
     success("Contador restablecido");
   };
 
-  // Obtener conteo de backups locales
-  const localBackupsCount = backups.filter(b => b.source === 'local' || !b.source).length;
-  
-  // ✅ Obtener conteo de backups en la nube
+  const localBackupsCount = backups.filter((b) => b.source === "local" || !b.source).length;
   const cloudBackupsCount = cloudBackups.length;
 
   // ============================================
@@ -201,10 +200,12 @@ const BackupPage: React.FC = () => {
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
               <motion.button
+                type="button"
                 whileHover={{ scale: 1.05, x: -2 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => navigate("/settings")}
                 className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors group"
+                aria-label="Volver a configuración"
               >
                 <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white" />
               </motion.button>
@@ -221,9 +222,18 @@ const BackupPage: React.FC = () => {
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-bold shadow-lg">
                   {user.avatar ? (
-                    <img src={user.avatar} alt={user.name || ""} className="w-full h-full object-cover" />
+                    <img
+                      src={user.avatar}
+                      alt={user.name || ""}
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
-                    user.name?.split(" ").map((w) => w[0]).join("").toUpperCase().substring(0, 2) || "U"
+                    user.name
+                      ?.split(" ")
+                      .map((w) => w[0])
+                      .join("")
+                      .toUpperCase()
+                      .substring(0, 2) || "U"
                   )}
                 </div>
               </div>
@@ -240,10 +250,13 @@ const BackupPage: React.FC = () => {
           className="relative h-32 md:h-40 w-full overflow-hidden rounded-2xl shadow-2xl"
         >
           <div className="w-full h-full flex flex-col items-center justify-center relative bg-gradient-to-r from-blue-600 via-purple-600 to-pink-500">
-            <div className="absolute inset-0 opacity-20" style={{
-              backgroundImage: "radial-gradient(circle at 2px 2px, white 1px, transparent 0)",
-              backgroundSize: "20px 20px",
-            }} />
+            <div
+              className="absolute inset-0 opacity-20"
+              style={{
+                backgroundImage: "radial-gradient(circle at 2px 2px, white 1px, transparent 0)",
+                backgroundSize: "20px 20px",
+              }}
+            />
             <div className="absolute -top-32 -right-32 w-64 h-64 bg-blue-400/20 rounded-full blur-2xl" />
             <div className="absolute -bottom-32 -left-32 w-64 h-64 bg-purple-400/20 rounded-full blur-2xl" />
             <div className="relative z-10 flex flex-col items-center space-y-2">
@@ -258,8 +271,8 @@ const BackupPage: React.FC = () => {
               </div>
             </div>
             <div className="absolute top-2 right-3">
-              <span className="inline-flex items-center px-2 py-1 bg-white/20 backdrop-blur-sm rounded-full text-white text-[10px] font-medium border border-white/30">
-                v 2.6.0
+              <span className="inline-flex items-center px-2.5 py-1 bg-white/20 backdrop-blur-sm rounded-full text-white text-[10px] font-medium border border-white/30">
+                {APP_VERSION}
               </span>
             </div>
           </div>
@@ -268,37 +281,41 @@ const BackupPage: React.FC = () => {
 
       {/* CONTENIDO PRINCIPAL */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        
-        {/* ✅ PESTAÑAS CENTRADAS CON CONTADORES */}
+        {/* PESTAÑAS CENTRADAS CON CONTADORES */}
         <div className="flex justify-center mb-6">
           <div className="flex flex-wrap gap-2 p-1 bg-gray-100/50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700">
             <TabButton
-              active={activeTab === 'overview'}
-              onClick={() => setActiveTab('overview')}
+              active={activeTab === "overview"}
+              onClick={() => setActiveTab("overview")}
               icon={<BarChart3 className="w-4 h-4" />}
               label="Resumen General"
             />
             <TabButton
-              active={activeTab === 'local'}
-              onClick={() => setActiveTab('local')}
+              active={activeTab === "local"}
+              onClick={() => {
+                setActiveTab("local");
+                loadBackups();
+              }}
               icon={<Database className="w-4 h-4" />}
               label="Respaldos Locales"
               count={localBackupsCount}
             />
             <TabButton
-              active={activeTab === 'cloud'}
-              onClick={() => setActiveTab('cloud')}
+              active={activeTab === "cloud"}
+              onClick={() => {
+                setActiveTab("cloud");
+                loadCloudBackups();
+              }}
               icon={<Cloud className="w-4 h-4" />}
               label="Respaldos en la Nube"
-              count={cloudBackupsCount} // ✅ AHORA MUESTRA EL CONTADOR
+              count={cloudBackupsCount}
             />
           </div>
         </div>
 
         {/* CONTENIDO SEGÚN PESTAÑA */}
         <AnimatePresence mode="wait">
-          {/* Pestaña 1: Resumen General */}
-          {activeTab === 'overview' && (
+          {activeTab === "overview" && (
             <motion.div
               key="overview"
               initial={{ opacity: 0, y: 20 }}
@@ -307,7 +324,6 @@ const BackupPage: React.FC = () => {
               transition={{ duration: 0.2 }}
               className="space-y-6"
             >
-              {/* Estadísticas */}
               <BackupStatsCards
                 isDarkMode={isDarkMode}
                 backups={backups}
@@ -316,10 +332,8 @@ const BackupPage: React.FC = () => {
                 onRefresh={loadBackups}
               />
 
-              {/* Backup Programado */}
               <BackupSchedulerSettings onBackupComplete={loadBackups} />
 
-              {/* Zona de Peligro */}
               <BackupDangerZone
                 isDarkMode={isDarkMode}
                 backupHistory={backupHistory}
@@ -331,36 +345,60 @@ const BackupPage: React.FC = () => {
               <div className="space-y-4">
                 <div className="flex items-center gap-2 mb-3 px-1">
                   <div className="w-1 h-5 bg-gradient-to-b from-gray-500 to-gray-600 rounded-full" />
-                  <h2 className={`text-xs sm:text-sm font-semibold uppercase tracking-wider flex items-center gap-2 ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}>
+                  <h2
+                    className={`text-xs sm:text-sm font-semibold uppercase tracking-wider flex items-center gap-2 ${
+                      isDarkMode ? "text-gray-400" : "text-gray-500"
+                    }`}
+                  >
                     <Info size={14} />
                     Información
                   </h2>
                 </div>
-                <div className={`rounded-xl backdrop-blur-lg border p-4 sm:p-5 ${
-                  isDarkMode ? "bg-gray-800/60 border-gray-700/40" : "bg-white/80 border-white/90"
-                }`}>
+                <div
+                  className={`rounded-xl backdrop-blur-lg border p-4 sm:p-5 ${
+                    isDarkMode
+                      ? "bg-gray-800/60 border-gray-700/40"
+                      : "bg-white/80 border-white/90"
+                  }`}
+                >
                   <div className="space-y-2">
                     <div className="flex items-start gap-2">
                       <div className="w-3.5 h-3.5 rounded-full bg-emerald-500 mt-0.5" />
-                      <span className={`text-xs sm:text-sm ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}>
+                      <span
+                        className={`text-xs sm:text-sm ${
+                          isDarkMode ? "text-gray-400" : "text-gray-500"
+                        }`}
+                      >
                         Formato JSON compatible
                       </span>
                     </div>
                     <div className="flex items-start gap-2">
                       <div className="w-3.5 h-3.5 rounded-full bg-emerald-500 mt-0.5" />
-                      <span className={`text-xs sm:text-sm ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}>
+                      <span
+                        className={`text-xs sm:text-sm ${
+                          isDarkMode ? "text-gray-400" : "text-gray-500"
+                        }`}
+                      >
                         Incluye título, contenido, color, etiquetas y más
                       </span>
                     </div>
                     <div className="flex items-start gap-2">
                       <div className="w-3.5 h-3.5 rounded-full bg-emerald-500 mt-0.5" />
-                      <span className={`text-xs sm:text-sm ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}>
+                      <span
+                        className={`text-xs sm:text-sm ${
+                          isDarkMode ? "text-gray-400" : "text-gray-500"
+                        }`}
+                      >
                         Las notas importadas se agregan sin eliminar las existentes
                       </span>
                     </div>
                     <div className="flex items-start gap-2">
                       <div className="w-3.5 h-3.5 rounded-full bg-amber-500 mt-0.5" />
-                      <span className={`text-xs sm:text-sm ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}>
+                      <span
+                        className={`text-xs sm:text-sm ${
+                          isDarkMode ? "text-gray-400" : "text-gray-500"
+                        }`}
+                      >
                         Al restaurar, las notas actuales serán reemplazadas
                       </span>
                     </div>
@@ -370,8 +408,7 @@ const BackupPage: React.FC = () => {
             </motion.div>
           )}
 
-          {/* Pestaña 2: Respaldos Locales */}
-          {activeTab === 'local' && (
+          {activeTab === "local" && (
             <motion.div
               key="local"
               initial={{ opacity: 0, y: 20 }}
@@ -383,8 +420,7 @@ const BackupPage: React.FC = () => {
             </motion.div>
           )}
 
-          {/* Pestaña 3: Respaldos en la Nube */}
-          {activeTab === 'cloud' && (
+          {activeTab === "cloud" && (
             <motion.div
               key="cloud"
               initial={{ opacity: 0, y: 20 }}

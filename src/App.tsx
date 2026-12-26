@@ -35,6 +35,7 @@ import { WelcomeContainer } from "./contexts/components/auth/WelcomeContainer";
 // Páginas de configuración y utilidades
 import SettingsPage from './pages/SettingsPage';
 import ProfileUserPage from './pages/ProfileUserPage';
+import SecurityPage from './pages/SecurityPage';
 import BackupPage from './pages/BackupPage';
 import HelpPage from './pages/HelpPage';
 import DeveloperPage from './pages/DeveloperPage';
@@ -359,6 +360,16 @@ function App() {
           }
         />
 
+        {/* Centro de Seguridad */}
+        <Route
+          path="/security"
+          element={
+            <ProtectedRoute>
+              <SecurityPage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* Perfil de usuario */}
         <Route
           path="/profile"
@@ -422,7 +433,7 @@ function App() {
       {/* Modal global de Backup Selectivo */}
       <SelectiveBackupModal />
 
-      {/* ❌ Widget de Auto-Backup eliminado - Ahora solo aparece en NotesPage.tsx */}
+     {/* ❌ Widget de Auto-Backup eliminado - Ahora solo aparece en NotesPage.tsx */}
     </>
   );
 }
